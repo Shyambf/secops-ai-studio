@@ -269,7 +269,7 @@ pub async fn analyze_pcap(
 
 #[cfg(test)]
 mod path_regression {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn windows_extended_path_is_converted_for_tshark() {
@@ -284,7 +284,18 @@ mod path_regression {
 
         let extended = std::fs::canonicalize(&file).unwrap();
         let fixed = dunce::canonicalize(extended).unwrap();
-        let output = std::process::Command::new(r"C:\Program Files\Wireshark\tshark.exe")
+        assert!(
+            !fixed.to_string_lossy().starts_with(r"\\?\"),
+            "dunce должен убирать extended-префикс: {fixed:?}"
+        );
+
+        let tshark = Path::new(r"C:\Program Files\Wireshark\tshark.exe");
+        if !tshark.is_file() {
+            // На CI-раннерах Wireshark не установлен — достаточно проверки пути.
+            return;
+        }
+
+        let output = std::process::Command::new(tshark)
             .args(["-n", "-r"])
             .arg(fixed)
             .args(["-c", "10000", "-q", "-z", "io,phs"])
