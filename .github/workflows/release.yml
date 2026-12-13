@@ -1,0 +1,95 @@
+name: Build & Release (Windows)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Тег релиза (например, v0.1.0)"
+        required: true
+        default: "v0.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Build Windows x64 Archive
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Restore Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run frontend build & Rust checks
+        shell: pwsh
+        run: |
+          npm run build
+          cargo test --manifest-path src-tauri/Cargo.toml
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build Tauri release binary (no installer bundle)
+        run: npm run tauri build -- --no-bundle
+
+      - name: Package portable archive (EXE + modules)
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            "${{ github.event.inputs.tag }}"
+          } else {
+            "${{ github.ref_name }}"
+          }
+          $pkgDir = "release-package"
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+
+          $exePath = "src-tauri/target/release/secops-studio.exe"
+          if (-not (Test-Path $exePath)) {
+            throw "Не найден собранный бинарник: $exePath"
+          }
+
+          Copy-Item $exePath "$pkgDir/SecOps Studio.exe"
+          Copy-Item -Recurse "modules" "$pkgDir/modules"
+          Copy-Item "README.md" "$pkgDir/README.md"
+          if (Test-Path "Инструкция.md") { Copy-Item "Инструкция.md" "$pkgDir/Инструкция.md" }
+          if (Test-Path "Тестовый трафик.pcap") { Copy-Item "Тестовый трафик.pcap" "$pkgDir/Тестовый трафик.pcap" }
+          if (Test-Path "Пример рабочей папки") { Copy-Item -Recurse "Пример рабочей папки" "$pkgDir/Пример рабочей папки" }
+
+          $zipName = "SecOps-Studio-win-x64-$tag.zip"
+          Compress-Archive -Path "$pkgDir/*" -DestinationPath $zipName -Force
+
+          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "ARCHIVE_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARCHIVE_NAME }}
+          path: ${{ env.ARCHIVE_NAME }}
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: SecOps Studio ${{ env.RELEASE_TAG }}
+          generate_release_notes: true
+          files: ${{ env.ARCHIVE_NAME }}

@@ -1,0 +1,23 @@
+{
+  "id": "list_files",
+  "name": "list_files",
+  "enabled": true,
+  "description": "Показать файлы и папки внутри рабочей папки",
+  "model_description": "List immediate children of a relative directory. Empty path means the selected workspace root.",
+  "access": "чтение",
+  "scope": "workspace",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Relative directory path, or empty string for root."
+      }
+    },
+    "required": ["path"]
+  },
+  "runner": {
+    "type": "sandbox_fs",
+    "action": "list_files"
+  }
+}

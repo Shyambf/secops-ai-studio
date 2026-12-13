@@ -1,0 +1,27 @@
+{
+  "id": "propose_create",
+  "name": "propose_create",
+  "enabled": true,
+  "description": "Предложить создание нового текстового файла (отчёт, заметка)",
+  "model_description": "Propose creating a new UTF-8 file inside the workspace (must not already exist). The user must approve before writing.",
+  "access": "подтверждение",
+  "scope": "workspace",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Relative path for the new file."
+      },
+      "content": {
+        "type": "string",
+        "description": "Initial file content."
+      }
+    },
+    "required": ["path", "content"]
+  },
+  "runner": {
+    "type": "sandbox_fs",
+    "action": "propose_create"
+  }
+}

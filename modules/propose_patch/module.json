@@ -1,0 +1,31 @@
+{
+  "id": "propose_patch",
+  "name": "propose_patch",
+  "enabled": true,
+  "description": "Предложить точечную замену фрагмента текста в существующем файле",
+  "model_description": "Propose replacing an exact unique text fragment inside an existing UTF-8 file without rewriting the whole file. User approval required.",
+  "access": "подтверждение",
+  "scope": "workspace",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Relative path to existing file."
+      },
+      "old_text": {
+        "type": "string",
+        "description": "Exact unique text fragment to replace."
+      },
+      "new_text": {
+        "type": "string",
+        "description": "Replacement text."
+      }
+    },
+    "required": ["path", "old_text", "new_text"]
+  },
+  "runner": {
+    "type": "sandbox_fs",
+    "action": "propose_patch"
+  }
+}

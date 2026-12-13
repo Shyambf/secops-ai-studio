@@ -1,0 +1,58 @@
+{
+  "id": "analyze_selected_pcap",
+  "name": "analyze_selected_pcap",
+  "enabled": true,
+  "description": "Анализ выбранного PCAP (протоколы, IP-узлы, TCP/UDP диалоги, первые пакеты)",
+  "model_description": "Analyze the user-selected packet capture using local TShark (read-only, up to 10000 packets) and return protocol hierarchy, IPv4 endpoints, TCP/UDP conversations, and first 25 packets.",
+  "access": "выбор файла",
+  "scope": "pcap",
+  "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "runner": {
+    "type": "cli",
+    "executables": [
+      "{{tshark_path}}",
+      "C:\\Program Files\\Wireshark\\tshark.exe",
+      "tshark.exe",
+      "tshark"
+    ],
+    "missing_hint": "tshark не найден — установите Wireshark с компонентом TShark или укажите путь в настройках",
+    "timeout_sec": 45,
+    "max_output_chars": 5500,
+    "untrusted_output": true,
+    "require_confirm": false,
+    "header_note": "Команда: tshark -n -r <выбранный файл> -c 10000 -q -z io,phs -z endpoints,ip -z conv,tcp -z conv,udp (+ первые 25 пакетов)\nОхват: статистика максимум первых 10 000 пакетов, не обязательно всего файла.",
+    "steps": [
+      {
+        "title": "Статистика протоколов, IP-узлов и диалогов",
+        "args": [
+          "-n",
+          "-r",
+          "{{pcap_path}}",
+          "-c",
+          "10000",
+          "-q",
+          "-z",
+          "io,phs",
+          "-z",
+          "endpoints,ip",
+          "-z",
+          "conv,tcp",
+          "-z",
+          "conv,udp"
+        ],
+        "compact_tables": true,
+        "max_table_rows": 15
+      },
+      {
+        "title": "Примеры первых пакетов (до 25)",
+        "args": ["-n", "-r", "{{pcap_path}}", "-c", "25"],
+        "optional": true,
+        "max_chars": 1800
+      }
+    ]
+  }
+}

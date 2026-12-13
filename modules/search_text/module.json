@@ -1,0 +1,27 @@
+{
+  "id": "search_text",
+  "name": "search_text",
+  "enabled": true,
+  "description": "Найти текст или индикаторы (IP, ошибки) в файлах рабочей папки",
+  "model_description": "Search case-insensitively for a text substring inside UTF-8 files (<=128KB) in the workspace. Optional relative directory path.",
+  "access": "чтение",
+  "scope": "workspace",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "Substring to search for."
+      },
+      "path": {
+        "type": "string",
+        "description": "Optional relative directory path."
+      }
+    },
+    "required": ["query"]
+  },
+  "runner": {
+    "type": "sandbox_fs",
+    "action": "search_text"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "read_file",
+  "name": "read_file",
+  "enabled": true,
+  "description": "Прочитать текстовый файл внутри рабочей папки",
+  "model_description": "Read a UTF-8 file by relative path inside the selected workspace.",
+  "access": "чтение",
+  "scope": "workspace",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Relative path to the file."
+      }
+    },
+    "required": ["path"]
+  },
+  "runner": {
+    "type": "sandbox_fs",
+    "action": "read_file"
+  }
+}

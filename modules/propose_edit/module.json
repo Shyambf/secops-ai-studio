@@ -1,0 +1,27 @@
+{
+  "id": "propose_edit",
+  "name": "propose_edit",
+  "enabled": true,
+  "description": "Предложить полную замену содержимого существующего файла",
+  "model_description": "Propose replacing an existing UTF-8 file completely. The user must approve before writing. Prefer propose_patch for small edits.",
+  "access": "подтверждение",
+  "scope": "workspace",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Relative path to existing file."
+      },
+      "content": {
+        "type": "string",
+        "description": "Complete new file content."
+      }
+    },
+    "required": ["path", "content"]
+  },
+  "runner": {
+    "type": "sandbox_fs",
+    "action": "propose_edit"
+  }
+}
