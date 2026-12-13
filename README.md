@@ -6,14 +6,41 @@
 
 ## Быстрый запуск готовой сборки
 
-1. Запустите **Ollama** на этом компьютере (`http://127.0.0.1:11434`) или на другом компьютере в локальной сети (например, `http://192.168.0.19:11434`).
-2. Убедитесь, что рядом с `.exe` лежит папка `modules/` (или модули размещены в `%APPDATA%\com.secopsstudio.app\modules`).
-3. При необходимости анализа PCAP установите **Wireshark** с компонентом **TShark** (по умолчанию ищется `C:\Program Files\Wireshark\tshark.exe`, либо путь задаётся в настройках).
-4. Откройте `SecOps Studio.exe`.
-5. В разделе **Настройки**:
-   - укажите адрес сервера Ollama;
-   - нажмите **«Проверить связь»** и выберите модель (например, `eriktonon/qwen3.8-uncensored:9b`);
-   - нажмите **«Сохранить»** (новые чаты используют выбранные модель, температуру, размер контекста и длину ответа).
+### Общие требования (для всех ОС)
+
+- Внешние утилиты (например, **Wireshark/TShark**) **не входят в комплект** с приложением — программа ищет их рядом с исполняемым файлом, в системном `PATH`, в стандартных каталогах установки или по пути, указанному в разделе **Настройки**.
+- На сервере (этом или другом ПК в сети) должна работать **Ollama** (`http://127.0.0.1:11434` или адрес в локальной сети).
+
+### Windows
+
+1. Распакуйте архив `SecOps-Studio-win-x64-vX.Y.Z.zip` (внутри лежат `SecOps Studio.exe` и папка `modules/`).
+2. Запустите `SecOps Studio.exe`.
+
+### Linux (`.AppImage`)
+
+1. Скачайте `SecOps-Studio-linux-x64-vX.Y.Z.AppImage`.
+2. Выдайте права на запуск и откройте приложение:
+   ```bash
+   chmod +x SecOps-Studio-linux-x64-vX.Y.Z.AppImage
+   ./SecOps-Studio-linux-x64-vX.Y.Z.AppImage
+   ```
+   *(На Ubuntu 22.04+ при необходимости установите `sudo apt install libfuse2`. Пользовательские модули лежат в `~/.local/share/com.secopsstudio.app/modules` или в папке `modules/` рядом с `.AppImage`.)*
+
+### macOS (Universal `.dmg` для Intel и Apple Silicon)
+
+1. Откройте `SecOps-Studio-macos-universal-vX.Y.Z.dmg` и перетащите **SecOps Studio** в **Программы** (`Applications`).
+2. Поскольку тестовые сборки не подписаны сертификатом Apple Developer, при первом запуске снимите карантин командой:
+   ```bash
+   xattr -cr "/Applications/SecOps Studio.app"
+   ```
+   *(Пользовательские модули хранятся в `~/Library/Application Support/com.secopsstudio.app/modules` или в `modules/` рядом с `.app`.)*
+
+### Первая настройка
+
+В разделе **Настройки**:
+- укажите адрес сервера Ollama;
+- нажмите **«Проверить связь»** и выберите модель (например, `eriktonon/qwen3.8-uncensored:9b`);
+- нажмите **«Сохранить»** (новые чаты используют выбранные модель, температуру, размер контекста и длину ответа).
 
 ### Горячие возможности в чате
 
@@ -106,8 +133,11 @@ npm run tauri build -- --no-bundle
 ### Автоматическая сборка и выпуск релиза на GitHub
 
 В репозитории настроены GitHub Actions:
-- `.github/workflows/ci.yml` — при каждом `push` и Pull Request в `main` проверяет `npm run build`, `cargo test` и `cargo clippy`;
-- `.github/workflows/release.yml` — при пуше тега вида `v*` (например, `git tag v0.1.0 && git push origin v0.1.0`) или ручном запуске через **Actions → Build & Release (Windows)** собирает релизный `.exe` и публикует архив `SecOps-Studio-win-x64-<tag>.zip`, внутри которого сразу лежат `SecOps Studio.exe`, папка `modules/`, документация и тестовые примеры.
+- `.github/workflows/ci.yml` — при каждом `push` и Pull Request в `main` прогоняет проверки на **Windows**, **Linux (Ubuntu 22.04)** и **macOS** (`npm run build`, `cargo test`, `cargo clippy`);
+- `.github/workflows/release.yml` — при пуше тега вида `v*` (например, `git tag v0.1.1 && git push origin v0.1.1`) или ручном запуске через **Actions → Build & Release (Win / macOS / Linux)** собирает три артефакта и прикрепляет их к релизу:
+  - `SecOps-Studio-win-x64-<tag>.zip` (`SecOps Studio.exe` + `modules/` + документация и примеры);
+  - `SecOps-Studio-linux-x64-<tag>.AppImage` (универсальная сборка для Linux);
+  - `SecOps-Studio-macos-universal-<tag>.dmg` (Universal Binary для M1–M4 и Intel).
 
 > [!IMPORTANT]
 > При копировании собранного `.exe` в другую папку **скопируйте рядом и папку `modules/`** (либо положите модули в `%APPDATA%\com.secopsstudio.app\modules`), иначе при запуске список инструментов будет пустым.

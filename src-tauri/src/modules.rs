@@ -427,19 +427,50 @@ impl ModuleState {
     }
 }
 
-/// Определяет папку модулей:
-/// 1) `modules/` рядом с `.exe` (портативный режим);
-/// 2) в debug-сборке `modules/` в корне исходников проекта;
-/// 3) `%APPDATA%\com.secopsstudio.app\modules` (с автокопированием стартовых модулей при наличии).
-pub fn resolve_modules_dir(app: &tauri::AppHandle, data_dir: &Path) -> PathBuf {
-    use tauri::Manager;
+/// Возвращает директории рядом с запускаемым приложением:
+/// - для Linux AppImage — папку, где лежит сам `.AppImage`;
+/// - для macOS `.app` — папку, в которой лежит `.app` (плюс `Contents/MacOS`);
+/// - для Windows `.exe` — папку рядом с `.exe`.
+fn app_host_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+
+    if let Some(appimage) = std::env::var_os("APPIMAGE") {
+        if let Some(parent) = Path::new(&appimage).parent() {
+            dirs.push(parent.to_path_buf());
+        }
+    }
 
     if let Ok(exe_path) = std::env::current_exe() {
         if let Some(exe_dir) = exe_path.parent() {
-            let portable = exe_dir.join("modules");
-            if portable.is_dir() {
-                return portable;
+            dirs.push(exe_dir.to_path_buf());
+
+            // На macOS бинарник лежит внутри `SecOps Studio.app/Contents/MacOS`.
+            if exe_dir.file_name().and_then(|n| n.to_str()) == Some("MacOS") {
+                if let Some(app_parent) = exe_dir
+                    .parent()
+                    .and_then(|contents| contents.parent())
+                    .and_then(|bundle| bundle.parent())
+                {
+                    dirs.push(app_parent.to_path_buf());
+                }
             }
+        }
+    }
+
+    dirs
+}
+
+/// Определяет папку модулей:
+/// 1) `modules/` рядом с исполняемым файлом / `.AppImage` / `.app` (портативный режим);
+/// 2) в debug-сборке `modules/` в корне исходников проекта;
+/// 3) каталог данных приложения (`data_dir/modules`), при первом запуске копируя стартовые манифесты из ресурсов.
+pub fn resolve_modules_dir(app: &tauri::AppHandle, data_dir: &Path) -> PathBuf {
+    use tauri::Manager;
+
+    for host_dir in app_host_dirs() {
+        let portable = host_dir.join("modules");
+        if portable.is_dir() {
+            return portable;
         }
     }
 
@@ -453,12 +484,22 @@ pub fn resolve_modules_dir(app: &tauri::AppHandle, data_dir: &Path) -> PathBuf {
     }
 
     let app_modules = data_dir.join("modules");
-    if !app_modules.exists() {
+    let needs_seed = !app_modules.exists()
+        || fs::read_dir(&app_modules)
+            .map(|mut entries| entries.next().is_none())
+            .unwrap_or(false);
+
+    if needs_seed {
         let _ = fs::create_dir_all(&app_modules);
         if let Ok(resource_dir) = app.path().resource_dir() {
-            let bundled = resource_dir.join("modules");
-            if bundled.is_dir() {
-                let _ = copy_dir_recursive(&bundled, &app_modules);
+            for candidate in [
+                resource_dir.join("modules"),
+                resource_dir.join("_up_").join("modules"),
+            ] {
+                if candidate.is_dir() {
+                    let _ = copy_dir_recursive(&candidate, &app_modules);
+                    break;
+                }
             }
         }
     }
@@ -651,7 +692,14 @@ fn execute_sandbox_action(
 // Исполнитель cli (внешние программы и скрипты без shell)
 // ---------------------------------------------------------------------------
 
-fn find_binary_in_path(name: &str) -> Option<PathBuf> {
+fn find_binary_in_dirs_or_path(name: &str, extra_dirs: &[PathBuf]) -> Option<PathBuf> {
+    for dir in extra_dirs {
+        let candidate = dir.join(name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+
     let paths = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&paths) {
         let candidate = dir.join(name);
@@ -668,6 +716,7 @@ fn resolve_cli_executable(
     custom_tshark_path: Option<&str>,
 ) -> Result<PathBuf, String> {
     let module_dir_str = module_dir.to_string_lossy();
+    let host_dirs = app_host_dirs();
 
     for template in &cli.executables {
         if template.trim() == "{{tshark_path}}" {
@@ -687,7 +736,7 @@ fn resolve_cli_executable(
             if p.is_file() {
                 return Ok(p.to_path_buf());
             }
-        } else if let Some(found) = find_binary_in_path(&resolved) {
+        } else if let Some(found) = find_binary_in_dirs_or_path(&resolved, &host_dirs) {
             return Ok(found);
         }
     }

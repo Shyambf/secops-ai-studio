@@ -1033,6 +1033,7 @@ mod tests {
         assert!(resolve(&root, "").is_err());
         assert!(resolve(&root, "../escape.txt").is_err());
         assert!(resolve(&root, r"C:\Windows\win.ini").is_err());
+        assert!(resolve(&root, "/etc/passwd").is_err());
 
         std::fs::remove_file(f).unwrap();
         std::fs::remove_dir(base).unwrap();

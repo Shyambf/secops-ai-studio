@@ -16,10 +16,14 @@
     "executables": [
       "{{tshark_path}}",
       "C:\\Program Files\\Wireshark\\tshark.exe",
+      "/Applications/Wireshark.app/Contents/MacOS/tshark",
+      "/opt/homebrew/bin/tshark",
+      "/usr/local/bin/tshark",
+      "/usr/bin/tshark",
       "tshark.exe",
       "tshark"
     ],
-    "missing_hint": "tshark не найден — установите Wireshark с компонентом TShark или укажите путь в настройках",
+    "missing_hint": "tshark не найден — установите Wireshark/TShark в систему, положите рядом с приложением или укажите путь в настройках",
     "timeout_sec": 45,
     "max_output_chars": 5500,
     "untrusted_output": true,

@@ -1,4 +1,4 @@
-name: Build & Release (Windows)
+name: Build & Release (Win / macOS / Linux)
 
 on:
   push:
@@ -14,51 +14,44 @@ on:
 permissions:
   contents: write
 
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
 jobs:
-  release-windows:
-    name: Build Windows x64 Archive
+  build-windows:
+    name: Windows x64 (.zip)
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
 
-      - name: Setup Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
 
-      - name: Restore Rust cache
-        uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
 
-      - name: Install frontend dependencies
-        run: npm ci
+      - run: npm ci
 
-      - name: Run frontend build & Rust checks
+      - name: Run checks
         shell: pwsh
         run: |
           npm run build
           cargo test --manifest-path src-tauri/Cargo.toml
           cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
-      - name: Build Tauri release binary (no installer bundle)
+      - name: Build Windows executable
         run: npm run tauri build -- --no-bundle
 
-      - name: Package portable archive (EXE + modules)
+      - name: Package Windows archive (EXE + modules)
         shell: pwsh
         run: |
-          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            "${{ github.event.inputs.tag }}"
-          } else {
-            "${{ github.ref_name }}"
-          }
           $pkgDir = "release-package"
           New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
 
@@ -74,22 +67,127 @@ jobs:
           if (Test-Path "Тестовый трафик.pcap") { Copy-Item "Тестовый трафик.pcap" "$pkgDir/Тестовый трафик.pcap" }
           if (Test-Path "Пример рабочей папки") { Copy-Item -Recurse "Пример рабочей папки" "$pkgDir/Пример рабочей папки" }
 
-          $zipName = "SecOps-Studio-win-x64-$tag.zip"
-          Compress-Archive -Path "$pkgDir/*" -DestinationPath $zipName -Force
+          New-Item -ItemType Directory -Force -Path "out" | Out-Null
+          Compress-Archive -Path "$pkgDir/*" -DestinationPath "out/SecOps-Studio-win-x64-${{ env.RELEASE_TAG }}.zip" -Force
 
-          "RELEASE_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
-          "ARCHIVE_NAME=$zipName" | Out-File -FilePath $env:GITHUB_ENV -Append
-
-      - name: Upload workflow artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.ARCHIVE_NAME }}
-          path: ${{ env.ARCHIVE_NAME }}
+          name: dist-windows
+          path: out/*.zip
 
-      - name: Publish GitHub Release
+  build-linux:
+    name: Linux x64 (.AppImage)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Tauri dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npm run build
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build Linux AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: npm run tauri build -- --bundles appimage
+
+      - name: Prepare AppImage artifact
+        run: |
+          mkdir -p out
+          appimage=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name "*.AppImage" | head -n 1)
+          test -n "$appimage"
+          cp "$appimage" "out/SecOps-Studio-linux-x64-${{ env.RELEASE_TAG }}.AppImage"
+          chmod +x "out/SecOps-Studio-linux-x64-${{ env.RELEASE_TAG }}.AppImage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: out/*.AppImage
+
+  build-macos:
+    name: macOS Universal (.dmg)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci
+      - run: npm run build
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+
+      - name: Build macOS Universal DMG
+        env:
+          CI: "true"
+        run: npm run tauri build -- --target universal-apple-darwin --bundles dmg
+
+      - name: Prepare DMG artifact
+        run: |
+          mkdir -p out
+          dmg=$(find src-tauri/target/universal-apple-darwin/release/bundle/dmg -maxdepth 1 -name "*.dmg" | head -n 1)
+          test -n "$dmg"
+          cp "$dmg" "out/SecOps-Studio-macos-universal-${{ env.RELEASE_TAG }}.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-macos
+          path: out/*.dmg
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-windows, build-linux, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish release with all platform assets
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: SecOps Studio ${{ env.RELEASE_TAG }}
           generate_release_notes: true
-          files: ${{ env.ARCHIVE_NAME }}
+          files: release-assets/*
