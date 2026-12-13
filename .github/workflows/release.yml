@@ -29,12 +29,11 @@ concurrency:
 
 env:
   RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
-  SELECTED_PLATFORMS: ${{ github.event.inputs.platforms || 'all' }}
 
 jobs:
   build-windows:
     name: Windows x64 (.zip)
-    if: ${{ env.SELECTED_PLATFORMS == 'all' || env.SELECTED_PLATFORMS == 'windows' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'windows' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +85,7 @@ jobs:
 
   build-linux:
     name: Linux x64 (.AppImage)
-    if: ${{ env.SELECTED_PLATFORMS == 'all' || env.SELECTED_PLATFORMS == 'linux' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'linux' }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -141,7 +140,7 @@ jobs:
 
   build-macos:
     name: macOS Universal (.dmg)
-    if: ${{ env.SELECTED_PLATFORMS == 'all' || env.SELECTED_PLATFORMS == 'macos' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || inputs.platforms == 'macos' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
