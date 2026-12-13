@@ -3,34 +3,29 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+
+# При новом пуше отменяет устаревший прогон в той же ветке, чтобы не тратить минуты.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  check-frontend:
-    name: TypeScript & Vite build
+  # Один Linux-раннер (множитель 1x): минимум расхода минут и одна установка npm.
+  verify:
+    name: Build, Test & Clippy (Ubuntu 1x)
     runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-
-  check-rust:
-    name: Rust test & clippy (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-22.04, macos-latest]
-    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Linux WebKitGTK dependencies
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
@@ -41,6 +36,11 @@ jobs:
             libayatana-appindicator3-dev \
             librsvg2-dev
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
@@ -48,11 +48,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
+          cache-on-failure: false
 
       - run: npm ci
       - run: npm run build

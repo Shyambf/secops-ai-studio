@@ -132,12 +132,14 @@ npm run tauri build -- --no-bundle
 
 ### Автоматическая сборка и выпуск релиза на GitHub
 
-В репозитории настроены GitHub Actions:
-- `.github/workflows/ci.yml` — при каждом `push` и Pull Request в `main` прогоняет проверки на **Windows**, **Linux (Ubuntu 22.04)** и **macOS** (`npm run build`, `cargo test`, `cargo clippy`);
-- `.github/workflows/release.yml` — при пуше тега вида `v*` (например, `git tag v0.1.1 && git push origin v0.1.1`) или ручном запуске через **Actions → Build & Release (Win / macOS / Linux)** собирает три артефакта и прикрепляет их к релизу:
+В репозитории настроены GitHub Actions (оптимизированы под лимит приватного репозитория):
+- `.github/workflows/ci.yml` — при `push` / PR (кроме правок только `.md` и `docs/`) прогоняет `npm run build`, `cargo test` и `cargo clippy` на одном Linux-раннере (`ubuntu-22.04`, множитель `1x`), с автоотменой устаревших прогонов (`concurrency`);
+- `.github/workflows/release.yml` — при пуше тега вида `v*` (или ручном запуске **Actions → Build & Release (Win / macOS / Linux)** с выбором конкретной платформы `platforms`) собирает сразу три артефакта (промежуточные артефакты удаляются через 1 день) и прикрепляет их к релизу:
   - `SecOps-Studio-win-x64-<tag>.zip` (`SecOps Studio.exe` + `modules/` + документация и примеры);
   - `SecOps-Studio-linux-x64-<tag>.AppImage` (универсальная сборка для Linux);
   - `SecOps-Studio-macos-universal-<tag>.dmg` (Universal Binary для M1–M4 и Intel).
+
+Проверить остаток бесплатных минут GitHub Actions (`2 000` мин/мес на тарифе Free): **GitHub → ваш профиль → Settings → Billing and licensing → Usage** (раздел *Actions*).
 
 > [!IMPORTANT]
 > При копировании собранного `.exe` в другую папку **скопируйте рядом и папку `modules/`** (либо положите модули в `%APPDATA%\com.secopsstudio.app\modules`), иначе при запуске список инструментов будет пустым.

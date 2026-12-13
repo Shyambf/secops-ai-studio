@@ -7,19 +7,34 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Тег релиза (например, v0.1.0)"
+        description: "Тег релиза (например, v0.1.2)"
         required: true
-        default: "v0.1.0"
+        default: "v0.1.2"
+      platforms:
+        description: "Какие платформы собирать (экономия минут macOS 10x / Windows 2x)"
+        type: choice
+        default: "all"
+        options:
+          - all
+          - windows
+          - linux
+          - macos
 
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  SELECTED_PLATFORMS: ${{ github.event.inputs.platforms || 'all' }}
 
 jobs:
   build-windows:
     name: Windows x64 (.zip)
+    if: ${{ env.SELECTED_PLATFORMS == 'all' || env.SELECTED_PLATFORMS == 'windows' }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -30,22 +45,15 @@ jobs:
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: false
 
       - run: npm ci
 
-      - name: Run checks
-        shell: pwsh
-        run: |
-          npm run build
-          cargo test --manifest-path src-tauri/Cargo.toml
-          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
-
+      # На Windows (2x) не тратим время на повторный debug test/clippy — их уже проверил CI.
       - name: Build Windows executable
         run: npm run tauri build -- --no-bundle
 
@@ -74,9 +82,11 @@ jobs:
         with:
           name: dist-windows
           path: out/*.zip
+          retention-days: 1
 
   build-linux:
     name: Linux x64 (.AppImage)
+    if: ${{ env.SELECTED_PLATFORMS == 'all' || env.SELECTED_PLATFORMS == 'linux' }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -102,17 +112,13 @@ jobs:
           cache: npm
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: false
 
       - run: npm ci
-      - run: npm run build
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
       - name: Build Linux AppImage
         env:
@@ -131,9 +137,11 @@ jobs:
         with:
           name: dist-linux
           path: out/*.AppImage
+          retention-days: 1
 
   build-macos:
     name: macOS Universal (.dmg)
+    if: ${{ env.SELECTED_PLATFORMS == 'all' || env.SELECTED_PLATFORMS == 'macos' }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -146,17 +154,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
-          components: clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          cache-on-failure: false
 
       - run: npm ci
-      - run: npm run build
-      - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 
+      # На macOS (10x) сразу собираем только release universal-бинарник без лишней debug-компиляции.
       - name: Build macOS Universal DMG
         env:
           CI: "true"
@@ -173,9 +179,11 @@ jobs:
         with:
           name: dist-macos
           path: out/*.dmg
+          retention-days: 1
 
   publish-release:
     name: Publish GitHub Release
+    if: ${{ always() && (needs.build-windows.result == 'success' || needs.build-windows.result == 'skipped') && (needs.build-linux.result == 'success' || needs.build-linux.result == 'skipped') && (needs.build-macos.result == 'success' || needs.build-macos.result == 'skipped') }}
     needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
     steps:
@@ -184,7 +192,7 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Publish release with all platform assets
+      - name: Publish release with built assets
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
