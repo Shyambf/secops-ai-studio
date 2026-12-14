@@ -1,0 +1,32 @@
+{
+  "id": "get_local_network_info",
+  "name": "get_local_network_info",
+  "enabled": true,
+  "description": "Посмотреть настройки локальных сетевых интерфейсов",
+  "model_description": "Inspect local network interfaces and subnet masks on Windows before choosing the local subnet. Do not guess the subnet.",
+  "access": "чтение",
+  "scope": "always",
+  "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "runner": {
+    "type": "cli",
+    "executables": [
+      "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      "powershell.exe"
+    ],
+    "missing_hint": "Этот инструмент доступен в Windows. Для другой системы укажите адрес подсети вручную.",
+    "require_confirm": false,
+    "timeout_sec": 30,
+    "max_output_chars": 6000,
+    "untrusted_output": true,
+    "args": [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); Get-NetIPConfiguration | Where-Object { $_.IPv4Address } | ForEach-Object { $cfg = $_; $_.IPv4Address | ForEach-Object { [PSCustomObject]@{ Interface = $cfg.InterfaceAlias; IPv4 = $_.IPAddress; PrefixLength = $_.PrefixLength; Gateway = @($cfg.IPv4DefaultGateway | ForEach-Object { $_.NextHop }) } } } | ConvertTo-Json -Depth 4 -Compress"
+    ]
+  }
+}

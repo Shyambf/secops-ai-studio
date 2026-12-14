@@ -70,7 +70,7 @@ export function ChatView({
         {messages.length === 0 && !stream && !(busy && canSeeStream) ? (
           <div className="empty">
             <h1>Чем займёмся?</h1>
-            <p>Локальный помощник для анализа безопасности</p>
+            <p>Агент с доступом к инструментам</p>
 
             <div className="suggestions">
               {PROMPT_SUGGESTIONS.map(([title, desc]) => (

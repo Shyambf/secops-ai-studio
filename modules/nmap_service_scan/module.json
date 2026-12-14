@@ -1,0 +1,60 @@
+{
+  "id": "nmap_service_scan",
+  "name": "nmap_service_scan",
+  "enabled": true,
+  "description": "Проверить TCP-порты и версии служб локального устройства",
+  "model_description": "Scan specific TCP ports and identify services on one private IPv4 host. User confirmation required. Ask for the host if unknown; for a general request choose a reasonable set of common ports. Results do not prove vulnerabilities.",
+  "access": "сеть · подтверждение",
+  "scope": "always",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "description": "One private IPv4 address or 127.0.0.1"
+      },
+      "ports": {
+        "type": "string",
+        "description": "Up to 128 TCP ports, e.g. 21,22,80,443,445,3389"
+      }
+    },
+    "required": [
+      "target",
+      "ports"
+    ]
+  },
+  "runner": {
+    "type": "cli",
+    "executables": [
+      "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+      "C:\\Program Files\\Nmap\\nmap.exe",
+      "nmap.exe",
+      "nmap"
+    ],
+    "missing_hint": "Установите Nmap и перезагрузите модули.",
+    "require_confirm": true,
+    "timeout_sec": 180,
+    "max_output_chars": 10000,
+    "untrusted_output": true,
+    "arg_rules": {
+      "target": {
+        "preset": "private_ipv4_host",
+        "max_len": 15
+      },
+      "ports": {
+        "preset": "limited_tcp_ports",
+        "max_len": 256
+      }
+    },
+    "args": [
+      "-n",
+      "-sT",
+      "-sV",
+      "--version-light",
+      "-Pn",
+      "-p",
+      "{{param.ports}}",
+      "{{param.target}}"
+    ]
+  }
+}

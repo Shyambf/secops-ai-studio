@@ -1,0 +1,46 @@
+{
+  "id": "nmap_discover",
+  "name": "nmap_discover",
+  "enabled": true,
+  "description": "Обнаружить устройства в указанной локальной подсети",
+  "model_description": "Discover online devices in a private IPv4 subnet using Nmap. Determine the subnet from local network configuration first. CIDR must be /24 through /32. User confirmation required.",
+  "access": "сеть · подтверждение",
+  "scope": "always",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "subnet": {
+        "type": "string",
+        "description": "Private IPv4 subnet in CIDR notation, for example 192.168.0.0/24"
+      }
+    },
+    "required": [
+      "subnet"
+    ]
+  },
+  "runner": {
+    "type": "cli",
+    "executables": [
+      "C:\\Program Files (x86)\\Nmap\\nmap.exe",
+      "C:\\Program Files\\Nmap\\nmap.exe",
+      "nmap.exe",
+      "nmap"
+    ],
+    "missing_hint": "Установите Nmap и перезагрузите модули.",
+    "require_confirm": true,
+    "timeout_sec": 120,
+    "max_output_chars": 10000,
+    "untrusted_output": true,
+    "arg_rules": {
+      "subnet": {
+        "preset": "private_ipv4_cidr",
+        "max_len": 18
+      }
+    },
+    "args": [
+      "-n",
+      "-sn",
+      "{{param.subnet}}"
+    ]
+  }
+}

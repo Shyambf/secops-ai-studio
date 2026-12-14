@@ -796,6 +796,42 @@ fn validate_param_value(
                     return Err(format!("Некорректный список портов в `{name}`"));
                 }
             }
+            "private_ipv4_host" => {
+                let ip: std::net::Ipv4Addr = value.parse().map_err(|_| format!("Укажите IPv4-адрес в `{name}`"))?;
+                if !ip.is_private() && ip != std::net::Ipv4Addr::LOCALHOST {
+                    return Err(format!("В `{name}` допустим только локальный IPv4-адрес"));
+                }
+            }
+            "private_ipv4_cidr" => {
+                let (addr, prefix) = value.split_once('/').ok_or_else(|| format!("Укажите подсеть в формате IPv4/CIDR в `{name}`"))?;
+                let ip: std::net::Ipv4Addr = addr.parse().map_err(|_| format!("Некорректный IPv4 в `{name}`"))?;
+                let prefix: u32 = prefix.parse().map_err(|_| format!("Некорректная маска в `{name}`"))?;
+                if !(24..=32).contains(&prefix) {
+                    return Err("Для обнаружения устройств допустимы подсети от /24 до /32".into());
+                }
+                let mask = u32::MAX << (32 - prefix);
+                let first = std::net::Ipv4Addr::from(u32::from(ip) & mask);
+                let last = std::net::Ipv4Addr::from(u32::from(first) | !mask);
+                if !((first.is_private() && last.is_private()) || (first == std::net::Ipv4Addr::LOCALHOST && prefix == 32)) {
+                    return Err("Для обнаружения допустима только частная IPv4-подсеть".into());
+                }
+            }
+            "limited_tcp_ports" => {
+                let mut count = 0u32;
+                for part in value.split(',') {
+                    let mut bounds = part.split('-');
+                    let start: u16 = bounds.next().unwrap_or("").parse().map_err(|_| format!("Некорректный порт в `{name}`"))?;
+                    let end: u16 = match bounds.next() {
+                        Some(raw) => raw.parse().map_err(|_| format!("Некорректный диапазон портов в `{name}`"))?,
+                        None => start,
+                    };
+                    if start == 0 || end < start || bounds.next().is_some() {
+                        return Err(format!("Некорректный диапазон портов в `{name}`"));
+                    }
+                    count += u32::from(end) - u32::from(start) + 1;
+                    if count > 128 { return Err("За один запуск можно проверить не более 128 портов".into()); }
+                }
+            }
             "alnum_dash" => {
                 if value.is_empty()
                     || !value
@@ -1429,9 +1465,26 @@ mod tests {
             "propose_create",
             "propose_patch",
             "analyze_selected_pcap",
+            "get_local_network_info",
+            "nmap_discover",
+            "nmap_service_scan",
         ] {
             assert!(names.contains(&expected), "missing module {expected}");
         }
+    }
+
+    #[test]
+    fn limits_network_targets_and_port_ranges() {
+        let rule = |preset: &str| ArgRule { preset: Some(preset.into()), allowed_chars: None, max_len: 128, allow_leading_dash: false };
+        let cidr = rule("private_ipv4_cidr");
+        for value in ["192.168.0.0/24", "10.0.0.2/32", "127.0.0.1/32"] { assert!(validate_param_value("subnet", value, Some(&cidr), None).is_ok(), "{value}"); }
+        for value in ["0.0.0.0/0", "8.8.8.8/32", "192.168.0.0/16", "127.0.0.0/24", "192.168.0.1/99"] { assert!(validate_param_value("subnet", value, Some(&cidr), None).is_err(), "{value}"); }
+        let host = rule("private_ipv4_host");
+        assert!(validate_param_value("target", "192.168.0.19", Some(&host), None).is_ok());
+        assert!(validate_param_value("target", "8.8.8.8", Some(&host), None).is_err());
+        let ports = rule("limited_tcp_ports");
+        for value in ["22,80,443", "1-128"] { assert!(validate_param_value("ports", value, Some(&ports), None).is_ok()); }
+        for value in ["0", "1-129", "90-80", "65536", "80,,443", "80-90-100"] { assert!(validate_param_value("ports", value, Some(&ports), None).is_err(), "{value}"); }
     }
 
     #[test]
